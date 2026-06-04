@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>大营销管控诊断 · 索通发展 · 战情室</title>
+<style>
+/* ============ 战情室 / War-Room 设计系统 v3 ============ */
+:root{
+  --void:#04070c;
+  --panel:rgba(24,35,51,.74); --panel2:rgba(19,29,44,.88); --plate:rgba(28,40,58,.92);
+  --line:rgba(140,185,230,.26); --line2:rgba(140,185,230,.46); --grid:rgba(120,172,224,.075);
+  --wire:rgba(158,208,246,.7);
+  --amber:#f6b94a; --amber-hi:#ffd98a; --amber-deep:#c79a3e;
+  --cyan:#5cd2e4; --cyan-hi:#9aeefa;
+  --green:#5fdc86; --green-hi:#93eab0;
+  --red:#ff7d70; --red-hi:#ffaba1;
+  --violet:#a88cf0; --violet-hi:#c8b8f7;
+  --hi:#f3f7fc; --mid:#cbd8e8; --dim:#9bb0c7; --faint:#7f93aa;
+  --mono:'Cascadia Mono','Consolas','SFMono-Regular',monospace;
+  --num:'Bahnschrift','DIN Alternate','Oswald','Segoe UI Semibold',sans-serif;
+  --cn:'Noto Sans SC','Source Han Sans SC','Source Han Sans CN','Microsoft YaHei',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--void);color:var(--hi);font-family:var(--cn);font-weight:400;overflow:hidden;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+
+#deck{position:fixed;inset:0;background:radial-gradient(120% 95% at 50% 12%,#101a28 0%,#0a121d 52%,#060a11 100%);}
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(1);transform-origin:center center;}
+
+/* ---- 背景层 ---- */
+.backdrop{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#0c1623 0%,#0a121d 50%,#070c14 100%);}
+.backdrop .grid{position:absolute;inset:-2px;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:64px 64px;mask:radial-gradient(125% 105% at 50% 42%,#000 60%,transparent 100%);}
+.backdrop .vignette{position:absolute;inset:0;background:radial-gradient(135% 125% at 50% 48%,transparent 62%,rgba(2,5,10,.7) 100%);}
+.backdrop .frame{position:absolute;inset:34px;border:1px solid var(--line);border-radius:3px;}
+.corner{position:absolute;width:30px;height:30px;border:2px solid var(--amber);opacity:.7;animation:cornerIn .9s ease both;}
+@keyframes cornerIn{from{opacity:0;transform:scale(.4)}to{opacity:.7;transform:none}}
+.corner.tl{left:33px;top:33px;border-right:0;border-bottom:0}
+.corner.tr{right:33px;top:33px;border-left:0;border-bottom:0;animation-delay:.1s}
+.corner.bl{left:33px;bottom:33px;border-right:0;border-top:0;animation-delay:.2s}
+.corner.br{right:33px;bottom:33px;border-left:0;border-top:0;animation-delay:.3s}
+.scan{position:absolute;left:0;right:0;height:160px;pointer-events:none;opacity:.45;
+  background:linear-gradient(180deg,transparent,rgba(92,210,228,.06) 45%,rgba(92,210,228,.1),transparent);animation:scan 11s linear infinite;}
+@keyframes scan{0%{top:-160px}100%{top:1080px}}
+#wipe{position:absolute;inset:0;pointer-events:none;z-index:35;opacity:0;
+  background:linear-gradient(90deg,transparent,rgba(92,210,228,.10),rgba(246,185,74,.12),transparent);}
+#wipe.go{animation:wipe .55s ease both}
+@keyframes wipe{0%{opacity:1;transform:translateX(-60%)}100%{opacity:0;transform:translateX(60%)}}
+
+/* ---- HUD（置于画布内，与内容同坐标系，杜绝叠字） ---- */
+.hud{position:absolute;inset:0;pointer-events:none;font-family:var(--mono);z-index:40;}
+.hud .tag-tl{position:absolute;left:56px;top:46px;font-size:15px;letter-spacing:.16em;color:var(--dim);}
+.hud .tag-tl b{color:var(--amber);font-weight:600}
+.hud .rec{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:9px;vertical-align:1px;
+  box-shadow:0 0 12px var(--red);animation:blink 1.4s steps(1) infinite;}
+@keyframes blink{50%{opacity:.25}}
+.hud .frameno{position:absolute;right:56px;top:42px;text-align:right;font-family:var(--num);font-size:17px;letter-spacing:.1em;color:var(--mid);}
+.hud .frameno b{font-size:34px;color:var(--amber);}
+.dots{position:absolute;right:40px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:17px;z-index:41;pointer-events:auto;}
+.dots button{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--line2);background:transparent;cursor:pointer;padding:0;position:relative;transition:.3s;}
+.dots button:hover{border-color:var(--amber)}
+.dots button.on{background:var(--amber);border-color:var(--amber);box-shadow:0 0 14px rgba(246,185,74,.8);animation:dotPulse 2.2s ease-in-out infinite;}
+@keyframes dotPulse{50%{box-shadow:0 0 22px rgba(246,185,74,.95)}}
+.dots button span{position:absolute;right:22px;top:50%;transform:translateY(-50%);white-space:nowrap;font-family:var(--mono);font-size:12px;
+  color:var(--dim);opacity:0;transition:.3s;letter-spacing:.08em;background:rgba(6,10,16,.8);padding:3px 8px;border-radius:3px;}
+.dots button:hover span{opacity:1}
+.hint{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);font-family:var(--mono);font-size:13px;letter-spacing:.14em;color:var(--faint);z-index:41;}
+.rotate-hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:none;font-family:var(--cn);font-size:15px;font-weight:600;letter-spacing:.06em;color:var(--amber-hi);background:rgba(6,10,16,.86);border:1px solid var(--amber-deep);border-radius:8px;padding:9px 18px;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+@media (orientation:portrait) and (max-width:1024px){.rotate-hint{display:block}}
+.hint b{color:var(--mid);font-weight:600}
+
+/* ---- 幻灯片 ---- */
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .55s ease,visibility .55s;}
+.slide.active{opacity:1;visibility:visible;}
+.reveal{opacity:0;transform:translateY(22px);}
+.slide.active .reveal{animation:reveal .85s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--d,0s);}
+@keyframes reveal{to{opacity:1;transform:none}}
+.revx{opacity:0;transform:translateX(-30px);}
+.slide.active .revx{animation:revx .85s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--d,0s);}
+@keyframes revx{to{opacity:1;transform:none}}
+.pop{opacity:0;transform:scale(.82);}
+.slide.active .pop{animation:pop .7s cubic-bezier(.2,.8,.25,1.1) both;animation-delay:var(--d,0s);}
+@keyframes pop{to{opacity:1;transform:none}}
+.rrow{opacity:0;transform:translateX(-22px);}
+.slide.active .rrow{animation:revx .7s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--d,0s);}
+body.still .reveal,body.still .revx,body.still .pop,body.still .rrow{opacity:1!important;transform:none!important;animation:none!important;}
+body.still #bars .col{transform:scaleY(1)!important;animation:none!important;}
+
+.kicker{font-family:var(--mono);font-size:17px;letter-spacing:.3em;color:var(--cyan-hi);text-transform:uppercase;display:flex;align-items:center;gap:15px;}
+.kicker:before{content:"";width:40px;height:2px;background:var(--cyan);display:inline-block;}
+.real{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--amber);border:1px solid var(--amber-deep);border-radius:3px;padding:2px 8px;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;position:relative;}
+
+/* 内容页标题（下移避开 HUD） */
+.shead{position:absolute;left:110px;top:104px;right:110px;}
+.shead .row1{display:flex;align-items:center;gap:22px;}
+.shead .fidx{font-family:var(--num);font-size:38px;color:var(--amber);letter-spacing:.04em;border:2px solid var(--amber-deep);border-radius:6px;padding:2px 16px;line-height:1.3;}
+.shead h2{font-size:52px;font-weight:900;letter-spacing:.03em;color:#fff;}
+.shead h2 b{color:var(--amber)}
+.shead .uline{height:3px;width:0;background:linear-gradient(90deg,var(--amber),transparent);margin-top:16px;}
+.slide.active .shead .uline{animation:uline 1s .3s cubic-bezier(.3,.7,.2,1) both}
+@keyframes uline{to{width:560px}}
+
+/* ===================== S1 封面 ===================== */
+#s1 .compass{position:absolute;right:130px;top:50%;transform:translateY(-50%);width:600px;height:600px;opacity:.95;}
+.sweepG{transform-box:view-box;transform-origin:300px 300px;animation:sweepRot 7s linear infinite;}
+@keyframes sweepRot{to{transform:rotate(360deg)}}
+#s1 .hero-wrap{position:absolute;left:140px;top:252px;}
+#s1 .co-name{font-size:23px;letter-spacing:.04em;color:var(--mid);margin-bottom:26px;font-weight:500;}
+#s1 .hero{font-weight:900;font-size:158px;line-height:.95;letter-spacing:.02em;color:#fff;text-shadow:0 0 60px rgba(246,185,74,.14);position:relative;}
+#s1 .hero .ac{background:linear-gradient(180deg,var(--amber-hi),var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent;}
+#s1 .hero .blade{position:absolute;left:-20px;top:0;bottom:0;width:120px;background:linear-gradient(90deg,transparent,rgba(154,238,250,.18),transparent);animation:blade 2.6s 1s ease both;}
+@keyframes blade{0%{left:-160px;opacity:0}30%{opacity:1}100%{left:760px;opacity:0}}
+/* 第一组 —— 大、醒目 */
+#s1 .grp{display:inline-flex;align-items:center;gap:22px;margin-top:30px;}
+#s1 .grp .gz{font-size:78px;font-weight:900;letter-spacing:.1em;color:var(--amber-hi);
+  text-shadow:0 0 44px rgba(246,185,74,.35);padding:2px 26px;border:3px solid var(--amber);border-radius:10px;
+  background:linear-gradient(180deg,rgba(246,185,74,.14),rgba(246,185,74,.03));}
+#s1 .grp .gb{font-family:var(--mono);font-size:19px;letter-spacing:.22em;color:var(--cyan-hi);border-left:2px solid var(--cyan);padding-left:15px;line-height:1.6;}
+#s1 .hr{width:640px;height:2px;background:linear-gradient(90deg,var(--amber),transparent);margin:40px 0 34px;}
+#s1 .steps{display:flex;gap:12px;}
+#s1 .steps .st{font-family:var(--mono);font-size:18px;letter-spacing:.04em;color:var(--mid);border:1px solid var(--line2);border-radius:4px;padding:11px 18px;background:rgba(28,40,58,.6);}
+#s1 .steps .st b{color:var(--cyan-hi);font-weight:600}
+#s1 .score-teaser{position:absolute;left:142px;bottom:120px;display:flex;align-items:flex-end;gap:20px;}
+#s1 .score-teaser .lab{font-family:var(--mono);font-size:16px;letter-spacing:.2em;color:var(--dim);writing-mode:vertical-rl;height:92px;}
+#s1 .score-teaser .big{font-family:var(--num);font-size:138px;line-height:.78;color:var(--amber);text-shadow:0 0 44px rgba(246,185,74,.4);}
+#s1 .score-teaser .den{font-family:var(--num);font-size:50px;color:var(--dim);}
+#s1 .yetai{position:absolute;right:140px;bottom:130px;display:flex;gap:12px;}
+#s1 .yetai .y{font-family:var(--mono);font-size:16px;letter-spacing:.04em;color:var(--cyan-hi);border:1px solid rgba(92,210,228,.42);border-radius:4px;padding:9px 16px;background:rgba(92,210,228,.07);}
+
+/* ===================== S2 雷达 ===================== */
+#s2 .kicker{position:absolute;left:110px;top:104px}
+#s2 .left{position:absolute;left:114px;top:206px;width:600px;}
+#s2 .eyebrow{font-family:var(--mono);font-size:16px;letter-spacing:.22em;color:var(--dim);}
+#s2 .score{display:flex;align-items:flex-start;gap:10px;margin:14px 0 8px;}
+#s2 .score .n{font-family:var(--num);font-size:214px;line-height:.76;color:#fff;text-shadow:0 0 50px rgba(246,185,74,.28);}
+#s2 .score .d{font-family:var(--num);font-size:78px;color:var(--dim);align-self:flex-end;margin-bottom:18px;}
+#s2 .score .d b{color:var(--amber)}
+#s2 .sline{font-size:18px;color:var(--mid);letter-spacing:.02em;margin-bottom:26px;font-weight:500}
+#s2 .gauge{width:566px;height:16px;border:1px solid var(--line2);border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35);}
+#s2 .gauge i{display:block;height:100%;width:47%;border-radius:9px;transform-origin:left;background:linear-gradient(90deg,var(--red),var(--amber) 65%,var(--green));box-shadow:0 0 20px rgba(246,185,74,.5);}
+#s2 .gauge-ticks{display:flex;justify-content:space-between;width:566px;font-family:var(--mono);font-size:13px;color:var(--dim);margin-top:9px;letter-spacing:.06em;}
+#s2 .verdict{font-size:18px;color:var(--amber-hi);margin-top:22px;font-weight:600;}
+#s2 .sw{margin-top:30px;display:flex;gap:40px}
+#s2 .sw h4{font-family:var(--mono);font-size:15px;letter-spacing:.14em;margin-bottom:13px;display:flex;align-items:center;gap:10px;}
+#s2 .sw h4:before{content:"";width:20px;height:2px;background:currentColor;display:inline-block;}
+#s2 .row{display:flex;gap:10px;flex-wrap:wrap;}
+#s2 .pill{font-size:17px;padding:9px 15px;border-radius:5px;display:flex;align-items:center;gap:10px;border:1.5px solid;font-weight:600}
+#s2 .pill .v{font-family:var(--num);font-size:25px;}
+#s2 .pill.g{border-color:rgba(95,220,134,.5);color:var(--green-hi);background:rgba(95,220,134,.1)}
+#s2 .pill.r{border-color:rgba(255,125,112,.5);color:var(--red-hi);background:rgba(255,125,112,.1)}
+#s2 .radar-wrap{position:absolute;right:84px;top:134px;width:1000px;height:790px;}
+#s2 svg.radar{width:100%;height:100%;overflow:visible;}
+#s2 .phrases{position:absolute;left:114px;right:84px;bottom:50px;display:grid;grid-template-columns:repeat(7,1fr);gap:14px;}
+#s2 .phrases .col{border-top:2px solid var(--line2);padding-top:13px;}
+#s2 .phrases .col .ct{font-size:18px;font-weight:800;margin-bottom:9px;display:flex;align-items:baseline;gap:8px;}
+#s2 .phrases .col .ct .cs{font-family:var(--num);font-size:23px;}
+#s2 .phrases .col p{font-family:var(--mono);font-size:13px;line-height:1.8;color:var(--mid);}
+
+/* ===================== 表格通用 ===================== */
+.wtable{border-collapse:separate;border-spacing:0;width:100%;}
+.wtable th,.wtable td{border:1px solid var(--line);padding:10px 12px;text-align:center;vertical-align:middle;}
+.wtable .lbl{background:rgba(92,210,228,.12);color:var(--cyan-hi);font-weight:700;font-size:20px;}
+.wtable .sec{background:rgba(246,185,74,.14);color:var(--amber-hi);font-weight:800;font-size:21px;letter-spacing:.04em;}
+.wtable td{color:var(--hi);font-size:20px;}
+.wtable .num{font-family:var(--num);font-size:25px;color:var(--hi);}
+
+/* ===================== S3 目标制定 ===================== */
+#s3 .t3{position:absolute;left:110px;right:110px;top:214px;}
+#s3 .wtable .intro{font-size:23px;font-weight:600;color:var(--hi);}
+#s3 .wtable .prin{font-size:24px;font-weight:800;letter-spacing:.06em}
+#s3 .wtable .prin .b{color:var(--green-hi)} #s3 .wtable .prin .c{color:var(--amber-hi)} #s3 .wtable .prin .d{color:var(--red-hi)}
+#s3 .wtable .yh{background:rgba(246,185,74,.1);color:var(--amber-hi);font-weight:700;font-size:21px}
+#s3 .wtable .mo{font-family:var(--mono);font-size:15px;color:var(--dim);font-weight:600;background:rgba(255,255,255,.02)}
+#s3 .wtable tr.r-base td.num{color:var(--green-hi)}
+#s3 .wtable tr.r-fair{background:rgba(246,185,74,.07)} #s3 .wtable tr.r-fair td.num{color:var(--amber-hi)}
+#s3 .wtable tr.r-chal td.num{color:var(--red-hi)}
+#s3 .wtable .tot{font-family:var(--num);font-size:27px;font-weight:700;background:rgba(140,185,230,.08)}
+#s3 .yseg{display:flex;justify-content:space-around;align-items:center;gap:8px}
+#s3 .yseg .sg{font-size:20px;color:var(--mid);font-weight:600}
+#s3 .yseg .sg b{font-family:var(--num);font-size:27px;margin-left:6px}
+#s3 .yseg .sg.b b{color:var(--green-hi)} #s3 .yseg .sg.c b{color:var(--amber-hi)} #s3 .yseg .sg.d b{color:var(--red-hi)}
+#s3 .yseg .gr{font-family:var(--num);font-size:18px;color:var(--green);margin-left:4px}
+#s3 .longterm{position:absolute;left:110px;right:110px;bottom:48px;display:flex;gap:22px;}
+#s3 .lt{flex:1;border:1px solid var(--line2);border-radius:7px;background:var(--plate);padding:18px 26px;display:flex;align-items:center;gap:22px;}
+#s3 .lt .no{font-family:var(--num);font-size:26px;color:var(--amber);border:2px solid var(--amber-deep);border-radius:6px;width:46px;height:46px;display:flex;align-items:center;justify-content:center}
+#s3 .lt .lv{font-family:var(--num);font-size:64px;color:#fff;line-height:.9}
+#s3 .lt .lv small{font-size:24px;color:var(--amber)}
+#s3 .lt .ld{font-size:18px;color:var(--mid);line-height:1.45;font-weight:500}#s3 .lt .ld b{color:var(--hi)}
+
+/* ===================== S4 营销组织 ===================== */
+#s4 .org{position:absolute;left:110px;right:110px;top:198px;bottom:46px;}
+#s4 .node{border-radius:6px;text-align:center;position:relative;z-index:2;}
+#s4 .root{position:absolute;left:50%;top:0;transform:translateX(-50%);width:340px;}
+#s4 .root .node{background:linear-gradient(180deg,rgba(246,185,74,.24),rgba(246,185,74,.08));border:2px solid var(--amber);box-shadow:0 0 34px rgba(246,185,74,.22);padding:18px}
+#s4 .root .node .nt{font-size:32px;font-weight:900;color:var(--amber-hi)}
+#s4 .root .node .ns{font-family:var(--mono);font-size:12px;color:var(--dim);letter-spacing:.14em;margin-top:4px}
+#s4 .sup{position:absolute;left:calc(50% + 200px);top:120px;}
+#s4 .sup .node{background:rgba(255,125,112,.14);border:2px solid rgba(255,125,112,.55);padding:13px 26px}
+#s4 .sup .node .nt{font-size:24px;font-weight:800;color:var(--red-hi)}
+#s4 .sup .node .ns{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.12em;margin-top:2px}
+#s4 .bus{position:absolute;left:0;right:0;top:244px;display:flex;justify-content:space-between;}
+#s4 .dept{width:31%;display:flex;flex-direction:column;align-items:center;}
+#s4 .dnode{background:linear-gradient(180deg,rgba(92,210,228,.2),rgba(92,210,228,.06));border:2px solid var(--cyan);border-radius:6px;padding:14px 0;width:240px;text-align:center;box-shadow:0 0 22px rgba(92,210,228,.14);height:84px;display:flex;flex-direction:column;justify-content:center;position:relative}
+#s4 .dnode .nt{font-size:26px;font-weight:800;color:var(--cyan-hi)}
+#s4 .dnode .ns{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.14em;margin-top:2px}
+#s4 .leaves{display:flex;justify-content:center;gap:16px;margin-top:40px;position:relative;}
+#s4 .leaf{width:96px;height:270px;background:var(--plate);border:1.5px solid var(--line2);border-top:3px solid var(--cyan);border-radius:6px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 6px;position:relative;}
+#s4 .leaf.hl{border-top-color:var(--amber);background:linear-gradient(180deg,rgba(246,185,74,.18),var(--plate));box-shadow:0 0 22px rgba(246,185,74,.22)}
+#s4 .leaf .ic{width:30px;height:30px;color:var(--cyan-hi);margin-bottom:12px;flex:none}
+#s4 .leaf.hl .ic{color:var(--amber-hi)}
+#s4 .leaf .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#s4 .leaf .vt{writing-mode:vertical-rl;text-orientation:upright;font-size:21px;font-weight:700;letter-spacing:.08em;color:var(--hi);}
+#s4 .leaf.hl .vt{color:var(--amber-hi)}
+#s4 .leaf .en{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--cyan);margin-top:13px;padding-top:9px;border-top:1px solid var(--line);width:64%;text-align:center;line-height:1.2;opacity:.85}
+#s4 .leaf.hl .en{color:var(--amber);border-top-color:rgba(246,185,74,.32)}
+#s4 .leaf .child .en{font-size:9px;margin-top:8px;padding-top:6px;width:70%}
+#s4 .org-bg{position:absolute;inset:0;border:1px solid var(--line);border-radius:12px;background:radial-gradient(110% 70% at 50% 0%,rgba(92,210,228,.05),transparent 62%);z-index:0}
+#s4 .org-bg::before{content:'ORG SCHEMATIC // MARKETING CONTROL';position:absolute;left:22px;top:-10px;background:linear-gradient(180deg,#0b121d,#0a111b);padding:0 12px;font-family:var(--mono);font-size:12px;letter-spacing:.22em;color:var(--dim)}
+#s4 .root .node{animation:rootGlow 3.4s ease-in-out infinite}
+@keyframes rootGlow{50%{box-shadow:0 0 50px rgba(246,185,74,.42)}}
+#s4 .pkt{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--cyan-hi);box-shadow:0 0 12px var(--cyan-hi);z-index:3;margin-left:-3.5px;margin-top:-3.5px}
+#s4 .pkt.t{left:850px;animation:pktT 2.6s ease-in-out infinite}
+@keyframes pktT{0%{top:92px;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:208px;opacity:0}}
+#s4 .pkt.b1{top:212px;animation:pktB 3.4s linear infinite}
+#s4 .pkt.b2{top:212px;animation:pktB 3.4s linear infinite 1.7s}
+@keyframes pktB{0%{left:266px;opacity:0}12%{opacity:1}88%{opacity:1}100%{left:1434px;opacity:0}}
+@keyframes wireGlow{50%{box-shadow:0 0 13px rgba(120,195,240,.6)}}
+#s4 .leaf .child{position:absolute;top:calc(100% + 26px);left:50%;transform:translateX(-50%);width:92px;height:150px;
+  background:var(--panel2);border:1.5px solid var(--line2);border-top:3px solid var(--cyan);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 6px}
+#s4 .leaf .child .ic{width:24px;height:24px;color:var(--cyan-hi);margin-bottom:8px}
+#s4 .leaf .child .vt{writing-mode:vertical-rl;text-orientation:upright;font-size:21px;font-weight:700;letter-spacing:.1em;color:var(--hi)}
+#s4 .ln{position:absolute;background:var(--wire);z-index:1;box-shadow:0 0 7px rgba(120,195,240,.35);animation:wireGlow 3.2s ease-in-out infinite}
+#s4 .dnode,#s4 .leaves{position:relative}
+#s4 .leaves::before{content:'';position:absolute;top:-20px;left:48px;right:48px;height:2px;background:var(--wire);z-index:1;box-shadow:0 0 6px rgba(120,195,240,.3)}
+#s4 .leaf::after{content:'';position:absolute;top:-20px;left:50%;width:2px;height:20px;background:var(--wire);transform:translateX(-50%);z-index:1}
+#s4 .dnode::after{content:'';position:absolute;top:100%;left:50%;width:2px;height:20px;background:var(--wire);transform:translateX(-50%);z-index:1}
+#s4 .leaf .child::before{content:'';position:absolute;top:-26px;left:50%;width:2px;height:26px;background:var(--wire);transform:translateX(-50%);z-index:1}
+
+/* ===================== S5 作战地图 ===================== */
+#s5 .t5{position:absolute;left:110px;right:110px;top:206px;}
+#s5 .wtable th{background:rgba(92,210,228,.16);color:var(--cyan-hi);font-weight:800;font-size:19px;letter-spacing:.03em;padding:13px 8px}
+#s5 .wtable td{font-size:19px;padding:15px 12px}
+#s5 .r-spec td{background:rgba(92,210,228,.07)}
+#s5 .r-dir td{background:rgba(246,185,74,.07)}
+#s5 .r-cmo td{background:rgba(168,140,240,.10)}
+#s5 .role{font-size:26px;font-weight:900;width:120px}
+#s5 .role.spec{background:rgba(92,210,228,.2)!important;color:var(--cyan-hi)}
+#s5 .role.dir{background:rgba(246,185,74,.2)!important;color:var(--amber-hi)}
+#s5 .role.cmo{background:rgba(168,140,240,.22)!important;color:var(--violet-hi)}
+#s5 .tgt{background:rgba(28,40,58,.85)!important;color:var(--cyan-hi);font-weight:800;font-size:22px;width:150px}
+#s5 .offer{background:rgba(28,40,58,.7)!important;color:var(--hi);font-size:19px;width:210px;line-height:1.45}
+#s5 .actn{text-align:left;font-weight:700;color:var(--hi);font-size:20px}
+#s5 .actn i{font-style:normal;color:var(--amber);font-family:var(--num);margin-right:7px;font-size:22px}
+#s5 .qt{font-family:var(--mono);font-size:18px;color:var(--amber-hi);font-weight:600}
+#s5 .cyc{font-family:var(--num);font-size:22px;color:var(--mid);width:100px}
+#s5 .mech{width:350px}
+#s5 .mil{font-family:var(--mono);font-size:15px;padding:5px 11px;border-radius:4px;display:inline-block;margin:2px 3px}
+#s5 .mil.pen{color:var(--red-hi);border:1px solid rgba(255,125,112,.5);background:rgba(255,125,112,.12)}
+#s5 .mil.rew{color:var(--green-hi);border:1px solid rgba(95,220,134,.5);background:rgba(95,220,134,.12);animation:pulse 2.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+#s5 .legend{display:flex;gap:22px;margin-top:20px;}
+#s5 .lgbox{border:1px solid var(--line2);border-radius:7px;background:rgba(19,29,44,.72);padding:18px 24px;}
+#s5 .lgbox.def{flex:.92} #s5 .lgbox.q{flex:1.45}
+#s5 .lgbox h5{font-family:var(--mono);font-size:16px;letter-spacing:.14em;color:var(--amber);margin-bottom:12px}
+#s5 .lgbox p{font-size:18px;color:var(--mid);line-height:1.7}
+#s5 .lgbox p b{color:var(--hi)}
+#s5 .lgbox .eq{color:var(--cyan-hi);font-weight:700}
+#s5 .stepflow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+#s5 .stepflow .sf{font-family:var(--mono);font-size:16px;color:var(--cyan-hi);border:1px solid var(--line2);border-radius:5px;padding:5px 11px}
+#s5 .stepflow .ar{color:var(--amber-deep);font-size:18px}
+</style>
+</head>
+<body>
+<div id="deck">
+  <div class="stage" id="stage">
+    <div class="backdrop">
+      <div class="grid"></div><div class="scan"></div><div class="vignette"></div>
+      <div class="frame"></div><div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+    </div>
+    <div id="wipe"></div>
+
+    <!-- ============ S1 封面 ============ -->
+    <section class="slide" id="s1">
+      <svg class="compass" viewBox="0 0 600 600">
+        <defs><radialGradient id="cg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(246,185,74,.06)"/><stop offset="100%" stop-color="transparent"/></radialGradient>
+          <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="transparent"/><stop offset="100%" stop-color="rgba(246,185,74,.4)"/></linearGradient></defs>
+        <circle cx="300" cy="300" r="288" fill="url(#cg)"/>
+        <circle cx="300" cy="300" r="280" fill="none" stroke="rgba(140,185,230,.22)"/><circle cx="300" cy="300" r="212" fill="none" stroke="rgba(140,185,230,.15)"/>
+        <circle cx="300" cy="300" r="144" fill="none" stroke="rgba(140,185,230,.13)"/><circle cx="300" cy="300" r="74" fill="none" stroke="rgba(140,185,230,.13)"/>
+        <line x1="14" y1="300" x2="586" y2="300" stroke="rgba(140,185,230,.12)"/><line x1="300" y1="14" x2="300" y2="586" stroke="rgba(140,185,230,.12)"/>
+        <g stroke="rgba(140,185,230,.16)"><line x1="300" y1="300" x2="300" y2="20" transform="rotate(51.4 300 300)"/><line x1="300" y1="300" x2="300" y2="20" transform="rotate(102.8 300 300)"/>
+          <line x1="300" y1="300" x2="300" y2="20" transform="rotate(154.3 300 300)"/><line x1="300" y1="300" x2="300" y2="20" transform="rotate(205.7 300 300)"/>
+          <line x1="300" y1="300" x2="300" y2="20" transform="rotate(257.1 300 300)"/><line x1="300" y1="300" x2="300" y2="20" transform="rotate(308.6 300 300)"/><line x1="300" y1="300" x2="300" y2="20"/></g>
+        <g class="sweepG"><path d="M300,300 L300,22 A278,278 0 0,1 520,162 Z" fill="url(#sw)"/><line x1="300" y1="300" x2="300" y2="22" stroke="var(--amber)" stroke-width="2"/></g>
+        <circle cx="300" cy="300" r="5" fill="var(--amber)"/>
+      </svg>
+      <div class="hero-wrap">
+        <div class="co-name reveal" style="--d:.15s">索通发展股份有限公司　·　世界级绿色碳材料领军企业</div>
+        <div class="hero reveal" style="--d:.32s"><span class="blade"></span>大营销<span class="ac">管控</span></div>
+        <div class="grp reveal" style="--d:.55s"><span class="gz">第一组</span><span class="gb">SUNSTONE<br>TEAM 01</span></div>
+        <div class="hr reveal" style="--d:.74s"></div>
+        <div class="steps">
+          <div class="st reveal" style="--d:.82s"><b>定战略</b></div><div class="st reveal" style="--d:.88s"><b>建组织</b></div>
+          <div class="st reveal" style="--d:.94s"><b>画地图</b></div><div class="st reveal" style="--d:1.0s"><b>追过程</b></div>
+          <div class="st reveal" style="--d:1.06s"><b>强赋能</b></div><div class="st reveal" style="--d:1.12s"><b>精机制</b></div>
+          <div class="st reveal" style="--d:1.18s"><b>深绑定</b></div>
+        </div>
+      </div>
+      <div class="score-teaser reveal" style="--d:1.3s">
+        <div class="lab">诊断总分</div><div><span class="big" id="s1score">47</span><span class="den">/100</span></div>
+      </div>
+      <div class="yetai">
+        <div class="y reveal" style="--d:1.34s">预焙阳极</div><div class="y reveal" style="--d:1.4s">锂电负极</div><div class="y reveal" style="--d:1.46s">薄膜电容</div>
+      </div>
+    </section>
+
+    <!-- ============ S2 雷达 ============ -->
+    <section class="slide" id="s2">
+      <div class="kicker revx" style="--d:.1s">大营销管控 · 成熟度雷达</div>
+      <div class="left">
+        <div class="eyebrow revx" style="--d:.18s">SUNSTONE / MARKETING CONTROL MATURITY</div>
+        <div class="score reveal" style="--d:.28s"><span class="n" id="s2score">0</span><span class="d">/<b>100</b></span></div>
+        <div class="sline reveal" style="--d:.4s">七模块二十一题自评 · 满分 100 · 按每题均分（0–5）绘形</div>
+        <div class="gauge reveal" style="--d:.5s"><i id="s2gauge"></i></div>
+        <div class="gauge-ticks reveal" style="--d:.5s"><span>0</span><span>起步</span><span>夯实</span><span>领先</span><span>100</span></div>
+        <div class="verdict reveal" style="--d:.6s">▍战略清晰、绑定扎实，执行落地为最大短板</div>
+        <div class="sw">
+          <div class="reveal" style="--d:.72s"><h4 style="color:var(--green)">强项 TOP3</h4>
+            <div class="row"><div class="pill g">定战略<span class="v">13</span></div><div class="pill g">深绑定<span class="v">12</span></div><div class="pill g">精机制<span class="v">6</span></div></div></div>
+          <div class="reveal" style="--d:.82s"><h4 style="color:var(--red-hi)">短板 TOP3</h4>
+            <div class="row"><div class="pill r">强赋能<span class="v">2</span></div><div class="pill r">画地图<span class="v">3</span></div><div class="pill r">追过程<span class="v">4</span></div></div></div>
+        </div>
+      </div>
+      <div class="radar-wrap"><svg class="radar" id="radarSvg" viewBox="0 0 1000 790"></svg></div>
+      <div class="phrases">
+        <div class="col reveal" style="--d:.9s"><div class="ct" style="color:var(--green-hi)">定战略<span class="cs">13</span></div><p>大增长战略·5<br>一把手全员·3<br>十年定标·5</p></div>
+        <div class="col reveal" style="--d:.96s"><div class="ct" style="color:var(--amber-hi)">建组织<span class="cs">7</span></div><p>全周期组织·4<br>基销/特种兵·2<br>大客部门·1</p></div>
+        <div class="col reveal" style="--d:1.02s"><div class="ct" style="color:var(--red-hi)">画地图<span class="cs">3</span></div><p>作战地图·1<br>分层分级·2<br>动作量化·0</p></div>
+        <div class="col reveal" style="--d:1.08s"><div class="ct" style="color:var(--red-hi)">追过程<span class="cs">4</span></div><p>日常执行·1<br>三查复盘·1<br>督导抽查·2</p></div>
+        <div class="col reveal" style="--d:1.14s"><div class="ct" style="color:var(--red-hi)">强赋能<span class="cs">2</span></div><p>通关训练·1<br>伙伴赋能·1<br>销售秘笈·0</p></div>
+        <div class="col reveal" style="--d:1.2s"><div class="ct" style="color:var(--green-hi)">精机制<span class="cs">6</span></div><p>内部评级·3<br>外部评审·3<br>&nbsp;</p></div>
+        <div class="col reveal" style="--d:1.26s"><div class="ct" style="color:var(--green-hi)">深绑定<span class="cs">12</span></div><p>分层维护·4<br>驻站帮扶·4<br>增长奖惩·4</p></div>
+      </div>
+    </section>
+
+    <!-- ============ S3 目标制定 ============ -->
+    <section class="slide" id="s3">
+      <div class="shead"><div class="row1 revx" style="--d:.1s"><span class="fidx">第一</span><h2>目标<b>制定</b></h2></div><div class="uline"></div></div>
+      <div class="t3">
+        <table class="wtable">
+          <tr class="rrow" style="--d:.3s"><td class="lbl" style="width:230px">一句话公司介绍</td><td colspan="13" class="intro">索通发展股份有限公司，世界级绿色碳材料领军企业</td></tr>
+          <tr class="rrow" style="--d:.37s"><td class="lbl">目标制定原则</td><td colspan="13" class="prin"><span class="b">定保底</span>　·　<span class="c">定合理</span>　·　<span class="d">定挑战</span></td></tr>
+          <tr class="rrow" style="--d:.44s"><td class="lbl" rowspan="2">一年工作计划目标</td><td colspan="13" class="yh">2026 年 - 200 亿（单位：亿元）</td></tr>
+          <tr class="rrow" style="--d:.5s"><td class="mo">1月</td><td class="mo">2月</td><td class="mo">3月</td><td class="mo">4月</td><td class="mo">5月</td><td class="mo">6月</td><td class="mo">7月</td><td class="mo">8月</td><td class="mo">9月</td><td class="mo">10月</td><td class="mo">11月</td><td class="mo">12月</td><td class="mo" style="color:var(--amber-hi)">总计</td></tr>
+          <tr class="r-base rrow" style="--d:.57s"><td class="lbl">保底目标分解</td><td class="num">14</td><td class="num">11</td><td class="num">18</td><td class="num">17</td><td class="num">17</td><td class="num">16</td><td class="num">17</td><td class="num">15</td><td class="num">15</td><td class="num">14</td><td class="num">17</td><td class="num">17</td><td class="num tot">190</td></tr>
+          <tr class="r-fair rrow" style="--d:.63s"><td class="lbl">合理目标分解</td><td class="num">15</td><td class="num">12</td><td class="num">19</td><td class="num">18</td><td class="num">18</td><td class="num">17</td><td class="num">18</td><td class="num">16</td><td class="num">16</td><td class="num">15</td><td class="num">18</td><td class="num">18</td><td class="num tot">200</td></tr>
+          <tr class="r-chal rrow" style="--d:.69s"><td class="lbl">挑战目标分解</td><td class="num">17</td><td class="num">13</td><td class="num">21</td><td class="num">20</td><td class="num">20</td><td class="num">19</td><td class="num">20</td><td class="num">18</td><td class="num">18</td><td class="num">17</td><td class="num">20</td><td class="num">20</td><td class="num tot">220</td></tr>
+          <tr class="rrow" style="--d:.76s"><td colspan="14" class="sec">2026 年 - 2028 年　三年目标分解</td></tr>
+          <tr class="rrow" style="--d:.82s"><td class="lbl">2026 年</td><td colspan="13"><div class="yseg"><span class="sg b">保底<b>190亿</b></span><span class="sg c">合理<b>200亿</b></span><span class="sg d">挑战<b>220亿</b></span></div></td></tr>
+          <tr class="rrow" style="--d:.88s"><td class="lbl">2027 年</td><td colspan="13"><div class="yseg"><span class="sg b">保底<b>230亿</b></span><span class="sg c">合理<b>240亿</b><span class="gr">（+20%）</span></span><span class="sg d">挑战<b>260亿</b></span></div></td></tr>
+          <tr class="rrow" style="--d:.94s"><td class="lbl">2028 年</td><td colspan="13"><div class="yseg"><span class="sg b">保底<b>300亿</b></span><span class="sg c">合理<b>320亿</b><span class="gr">（+30%）</span></span><span class="sg d">挑战<b>350亿</b></span></div></td></tr>
+        </table>
+      </div>
+      <div class="longterm">
+        <div class="lt reveal" style="--d:1.0s"><div class="no">1</div><div class="lv" data-count="1000">1000<small>亿</small></div><div class="ld"><b>10 年目标</b><br>千亿索通</div></div>
+        <div class="lt reveal" style="--d:1.07s"><div class="no">2</div><div class="lv" data-count="500">500<small>亿</small></div><div class="ld"><b>5 年目标</b><br>规模翻倍</div></div>
+        <div class="lt reveal" style="--d:1.14s"><div class="no">3</div><div class="lv" data-count="20">20<small>%</small></div><div class="ld"><b>年平均增长率</b><br>复合驱动</div></div>
+      </div>
+    </section>
+
+    <!-- ============ S4 营销组织 ============ -->
+    <section class="slide" id="s4">
+      <div class="shead"><div class="row1 revx" style="--d:.1s"><span class="fidx">第二</span><h2>营销<b>组织</b>架构</h2></div><div class="uline"></div></div>
+      <div class="org">
+        <div class="org-bg"></div>
+        <div class="pkt t"></div><div class="pkt b1"></div><div class="pkt b2"></div>
+        <div class="root pop" style="--d:.3s"><div class="node"><div class="nt">营销中心</div><div class="ns">MARKETING CONTROL CENTER</div></div></div>
+        <div class="sup pop" style="--d:.46s"><div class="node"><div class="nt">督导</div><div class="ns">SUPERVISION</div></div></div>
+        <div class="ln" style="left:850px;top:88px;width:2px;height:124px;margin-left:-1px"></div>
+        <div class="ln" style="left:850px;top:150px;width:200px;height:2px"></div>
+        <div class="ln" style="left:263px;top:212px;width:1174px;height:2px"></div>
+        <div class="ln" style="left:263px;top:212px;width:2px;height:32px"></div>
+        <div class="ln" style="left:850px;top:212px;width:2px;height:32px;margin-left:-1px"></div>
+        <div class="ln" style="left:1436px;top:212px;width:2px;height:32px"></div>
+        <div class="bus">
+          <div class="dept">
+            <div class="dnode pop" style="--d:.56s"><div class="nt">市场部</div><div class="ns">MARKET</div></div>
+            <div class="leaves">
+              <div class="leaf pop" style="--d:.74s"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16" y1="16" x2="21" y2="21"/></svg></div><div class="vt">市场调研</div></div>
+              <div class="leaf pop" style="--d:.8s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2 21 7 21 17 12 22 3 17 3 7Z"/><path d="M3 7 12 12 21 7"/><line x1="12" y1="12" x2="12" y2="22"/></svg></div><div class="vt">产品研发</div></div>
+              <div class="leaf pop" style="--d:.86s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 14.6 9 21 9.5 16.2 13.8 17.8 20 12 16.7 6.2 20 7.8 13.8 3 9.5 9.4 9Z"/></svg></div><div class="vt">品牌策划</div></div>
+              <div class="leaf hl pop" style="--d:.92s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 12 4.5 16.5a3 3 0 0 0 4 4L13 16"/><path d="M15 12l4.5-4.5a3 3 0 0 0-4-4L11 8"/><line x1="9.5" y1="14.5" x2="14.5" y2="9.5"/></svg></div><div class="vt">战略合作</div></div>
+            </div>
+          </div>
+          <div class="dept">
+            <div class="dnode pop" style="--d:.62s"><div class="nt">销售部</div><div class="ns">SALES</div></div>
+            <div class="leaves">
+              <div class="leaf pop" style="--d:.98s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="15" y2="15"/></svg></div><div class="vt">销售管理</div></div>
+              <div class="leaf pop" style="--d:1.04s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 8 6.5 16 17.5 16 21 8 16 12 12 5 8 12Z"/><line x1="6.5" y1="19" x2="17.5" y2="19"/></svg></div><div class="vt">战略大客户</div></div>
+              <div class="leaf pop" style="--d:1.1s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4 20 11"/><path d="M6 10v9h12v-9"/></svg></div><div class="vt">国内销售</div>
+                <div class="child pop" style="--d:1.26s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></div><div class="vt">大区管理</div></div>
+              </div>
+              <div class="leaf pop" style="--d:1.16s"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.2" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg></div><div class="vt">国际销售</div></div>
+            </div>
+          </div>
+          <div class="dept">
+            <div class="dnode pop" style="--d:.68s"><div class="nt">客管部</div><div class="ns">KEY-ACCOUNT</div></div>
+            <div class="leaves">
+              <div class="leaf pop" style="--d:1.32s"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg></div><div class="vt">客户管理</div></div>
+              <div class="leaf pop" style="--d:1.38s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2 20 5v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="vt">战略大客户项目维护</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ S5 作战地图 ============ -->
+    <section class="slide" id="s5">
+      <div class="shead"><div class="row1 revx" style="--d:.1s"><span class="fidx">第三</span><h2>4×5 <b>作战地图</b></h2></div><div class="uline"></div></div>
+      <div class="t5">
+        <table class="wtable">
+          <tr><th style="width:120px">动作 / 对象</th><th style="width:150px">卖给谁</th><th style="width:210px">卖什么</th><th>怎么卖</th><th>动作量化</th><th class="mech">成果考核机制</th><th style="width:100px">考核周期</th></tr>
+          <tr class="r-spec rrow" style="--d:.34s"><td class="role spec" rowspan="3">特种兵</td><td class="tgt" rowspan="8">超级大客户</td><td class="offer" rowspan="8">全生命周期定制产品 + 技术服务</td><td class="actn"><i>1</i>信息采集</td><td class="qt">1次/日</td><td class="mech"><span class="mil pen">少1次 乐捐1000</span></td><td class="cyc">日</td></tr>
+          <tr class="r-spec rrow" style="--d:.4s"><td class="actn"><i>2</i>信息甄别</td><td class="qt">1次/周</td><td class="mech"><span class="mil pen">少1次 乐捐1000</span></td><td class="cyc">周</td></tr>
+          <tr class="r-spec rrow" style="--d:.46s"><td class="actn"><i>3</i>客户拜访</td><td class="qt">1次/周</td><td class="mech"><span class="mil pen">少1次 乐捐1000</span></td><td class="cyc">周</td></tr>
+          <tr class="r-dir rrow" style="--d:.54s"><td class="role dir" rowspan="3">总监</td><td class="actn"><i>1</i>客户拜访</td><td class="qt">1次/周</td><td class="mech"><span class="mil pen">少1次 乐捐5000</span></td><td class="cyc">周</td></tr>
+          <tr class="r-dir rrow" style="--d:.6s"><td class="actn"><i>2</i>拟定营销策略</td><td class="qt">1次/月</td><td class="mech"><span class="mil pen">少1次 乐捐5000</span></td><td class="cyc">月</td></tr>
+          <tr class="r-dir rrow" style="--d:.66s"><td class="actn"><i>3</i>战略增量签署</td><td class="qt">5个战略客户/季度</td><td class="mech"><span class="mil pen">少1客户 乐捐10000</span><span class="mil rew">多1客户 奖励10000</span></td><td class="cyc">季</td></tr>
+          <tr class="r-cmo rrow" style="--d:.74s"><td class="role cmo" rowspan="2">CMO</td><td class="actn"><i>1</i>组织制定营销策略</td><td class="qt">1次/月</td><td class="mech"><span class="mil pen">少1次 乐捐10000</span></td><td class="cyc">月</td></tr>
+          <tr class="r-cmo rrow" style="--d:.8s"><td class="actn"><i>2</i>战略增量签署</td><td class="qt">5个战略客户/季度</td><td class="mech"><span class="mil pen">少1客户 乐捐20000</span><span class="mil rew">多1客户 奖励20000</span></td><td class="cyc">季度</td></tr>
+        </table>
+        <div class="legend">
+        <div class="lgbox def reveal" style="--d:.9s">
+          <h5>备注 · 对象口径</h5>
+          <p><span class="eq">超级大客户</span> = 股东客户 + 战略客户<br><b>股东客户</b>：合资建厂的大客户<br><b>战略客户</b>：≥ 1 年长协客户<br>
+          <span style="color:var(--dim);font-size:15px">详见公司产品与服务规格 / 细则</span></p>
+        </div>
+        <div class="lgbox q reveal" style="--d:.98s">
+          <h5>关键动作五步 · 量化依据</h5>
+          <div class="stepflow"><span class="sf">①信息采集</span><span class="ar">→</span><span class="sf">②信息甄别</span><span class="ar">→</span><span class="sf">③客户拜访</span><span class="ar">→</span><span class="sf">④营销策略</span><span class="ar">→</span><span class="sf">⑤战略增量签署</span></div>
+          <p>①客户规模·需求·经营风险　②长期/潜在大客户判定　③现场或视频拜访·品牌推介·技术交流·挖掘战略合作　④价·量·交期·合作模式·市场份额·技术增值　⑤增量长协订单·新增超级大客户攻击 50 万吨 或 新增订单量 ≥ 5 万吨<br>
+          <b>量化标准</b>依据 2026→2027 增长 <b>40 亿</b> 设定；少一个客户 = 超级大客户未完成增量长协签单，或未完成新增超级大客户。</p>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HUD（画布内） -->
+    <div class="hud"><div class="tag-tl"><span class="rec"></span><b>SUNSTONE</b> · 大营销管控 · 战情诊断</div><div class="frameno"><b id="fno">01</b> / 05</div></div>
+    <div class="dots" id="dots"></div>
+    <div class="hint">← / → · 滚轮 翻页　|　<b>F</b> 全屏　|　<b>1–5</b> 跳页</div>
+  </div><!-- /stage -->
+  <div class="rotate-hint">↻ 横屏观看体验更佳 · 左右滑动翻页</div>
+</div>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+const titles=['封面','成熟度雷达','目标制定','营销组织','作战地图'];
+const stage=document.getElementById('stage');
+const STILL=location.search.indexOf('still')>=0;
+if(STILL)document.body.classList.add('still');
+let cur=0;
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`;}
+addEventListener('resize',fit);fit();
+const dotsEl=document.getElementById('dots');
+slides.forEach((_,i)=>{const b=document.createElement('button');b.innerHTML='<span>'+String(i+1).padStart(2,'0')+' '+titles[i]+'</span>';b.onclick=()=>go(i);dotsEl.appendChild(b);});
+const dots=[...dotsEl.children];const wipe=document.getElementById('wipe');
+function go(i){i=Math.max(0,Math.min(slides.length-1,i));if(i===cur&&slides[cur].classList.contains('active'))return;
+  slides[cur].classList.remove('active');cur=i;
+  if(!STILL){wipe.classList.remove('go');void wipe.offsetWidth;wipe.classList.add('go');}
+  void slides[cur].offsetWidth;slides[cur].classList.add('active');
+  dots.forEach((d,k)=>d.classList.toggle('on',k===cur));
+  document.getElementById('fno').textContent=String(cur+1).padStart(2,'0');
+  history.replaceState(null,'','#'+(cur+1));initSlide(cur);}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){go(cur+1);e.preventDefault();}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){go(cur-1);e.preventDefault();}
+  else if(e.key==='Home')go(0);else if(e.key==='End')go(slides.length-1);
+  else if(/^[1-5]$/.test(e.key))go(+e.key-1);
+  else if(e.key==='f'||e.key==='F'){if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen();}});
+let wlock=false;
+addEventListener('wheel',e=>{if(wlock)return;if(Math.abs(e.deltaY)<18)return;wlock=true;setTimeout(()=>wlock=false,720);go(cur+(e.deltaY>0?1:-1));},{passive:true});
+/* 移动端：左右滑动翻页 + 点屏幕左右缘翻页 */
+let tsx=0,tsy=0,tst=0;
+addEventListener('touchstart',e=>{const t=e.changedTouches[0];tsx=t.clientX;tsy=t.clientY;tst=Date.now();},{passive:true});
+addEventListener('touchend',e=>{const t=e.changedTouches[0];const dx=t.clientX-tsx,dy=t.clientY-tsy;
+  if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.3){go(cur+(dx<0?1:-1));return;}
+  if(Math.abs(dx)<12&&Math.abs(dy)<12&&Date.now()-tst<320){const w=innerWidth;if(t.clientX>w*0.6)go(cur+1);else if(t.clientX<w*0.4)go(cur-1);}},{passive:true});
+function countUp(el,to,dur){if(!el)return;if(STILL){if(el.firstChild&&el.firstChild.nodeType===3)el.firstChild.textContent=to;else el.textContent=to;return;}
+  const t0=performance.now();function f(now){let p=Math.min(1,(now-t0)/dur);p=1-Math.pow(1-p,3);const v=Math.round(to*p);
+    if(el.firstChild&&el.firstChild.nodeType===3)el.firstChild.textContent=v;else el.textContent=v;if(p<1)requestAnimationFrame(f);}requestAnimationFrame(f);}
+const dims=[{k:'定战略',raw:'13/15',avg:13/3,c:'var(--green-hi)'},{k:'建组织',raw:'7/15',avg:7/3,c:'var(--amber-hi)'},
+  {k:'画地图',raw:'3/15',avg:3/3,c:'var(--red-hi)'},{k:'追过程',raw:'4/15',avg:4/3,c:'var(--red-hi)'},
+  {k:'强赋能',raw:'2/15',avg:2/3,c:'var(--red-hi)'},{k:'精机制',raw:'6/10',avg:6/2,c:'var(--green-hi)'},{k:'深绑定',raw:'12/15',avg:12/3,c:'var(--green-hi)'}];
+const NS='http://www.w3.org/2000/svg',CX=500,CY=395,R=270,LAB=R+58,N=7;
+function pt(i,r){const a=(-90+i*360/N)*Math.PI/180;return[CX+r*Math.cos(a),CY+r*Math.sin(a)];}
+function buildRadar(){const svg=document.getElementById('radarSvg');if(svg.dataset.done)return;svg.dataset.done=1;
+  const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+  const defs=el('defs',{});
+  const rg=el('radialGradient',{id:'rglow',cx:'50%',cy:'50%',r:'50%'});rg.appendChild(el('stop',{offset:'0%','stop-color':'rgba(92,210,228,.10)'}));rg.appendChild(el('stop',{offset:'100%','stop-color':'transparent'}));
+  const dg=el('radialGradient',{id:'dfill',cx:'50%',cy:'50%',r:'50%'});dg.appendChild(el('stop',{offset:'0%','stop-color':'rgba(246,185,74,.42)'}));dg.appendChild(el('stop',{offset:'100%','stop-color':'rgba(246,185,74,.12)'}));
+  const sw=el('linearGradient',{id:'rsw',x1:0,y1:0,x2:1,y2:0});sw.appendChild(el('stop',{offset:'0%','stop-color':'transparent'}));sw.appendChild(el('stop',{offset:'100%','stop-color':'rgba(246,185,74,.22)'}));
+  defs.appendChild(rg);defs.appendChild(dg);defs.appendChild(sw);svg.appendChild(defs);
+  svg.appendChild(el('circle',{cx:CX,cy:CY,r:R+8,fill:'url(#rglow)'}));
+  for(let l=5;l>=1;l--){let d='';for(let i=0;i<N;i++){const[x,y]=pt(i,R*l/5);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}d+='Z';
+    svg.appendChild(el('path',{d,fill:l%2?'rgba(140,185,230,.04)':'rgba(140,185,230,.015)',stroke:'rgba(140,185,230,'+(l===5?.34:.18)+')','stroke-width':l===5?1.5:1}));}
+  for(let i=0;i<N;i++){const[x,y]=pt(i,R);svg.appendChild(el('line',{x1:CX,y1:CY,x2:x,y2:y,stroke:'rgba(140,185,230,.2)','stroke-width':1}));}
+  for(let l=1;l<=5;l++){const[,y]=pt(0,R*l/5);const t=el('text',{x:CX+9,y:y+5,fill:'var(--faint)','font-size':14,'font-family':'var(--mono)'});t.textContent=l;svg.appendChild(t);}
+  const sweep=el('g',{style:'transform-box:view-box;transform-origin:'+CX+'px '+CY+'px;animation:sweepRot 8s linear infinite'});
+  const[sx,sy]=pt(0,R);sweep.appendChild(el('path',{d:`M${CX},${CY} L${sx},${sy} A${R},${R} 0 0,1 ${pt(1.3,R)[0]},${pt(1.3,R)[1]} Z`,fill:'url(#rsw)'}));svg.appendChild(sweep);
+  const g=el('g',{id:'radarData',style:'transform-box:view-box;transform-origin:'+CX+'px '+CY+'px'});
+  let d='';dims.forEach((dm,i)=>{const[x,y]=pt(i,R*dm.avg/5);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);});d+='Z';
+  g.appendChild(el('path',{d,fill:'url(#dfill)',stroke:'var(--amber)','stroke-width':3,'stroke-linejoin':'round',style:'filter:drop-shadow(0 0 10px rgba(246,185,74,.5))'}));
+  dims.forEach((dm,i)=>{const[x,y]=pt(i,R*dm.avg/5);g.appendChild(el('circle',{cx:x,cy:y,r:7,fill:'#0a121d',stroke:dm.c,'stroke-width':3,style:'filter:drop-shadow(0 0 6px '+dm.c+')'}));g.appendChild(el('circle',{cx:x,cy:y,r:3,fill:dm.c}));});
+  svg.appendChild(g);
+  dims.forEach((dm,i)=>{const[lx,ly]=pt(i,LAB);const cos=Math.cos((-90+i*360/N)*Math.PI/180);const anc=cos>0.3?'start':cos<-0.3?'end':'middle';
+    const t=el('text',{x:lx,y:ly,'text-anchor':anc,'font-family':'var(--cn)','font-weight':800,'font-size':25,fill:'var(--hi)'});t.textContent=dm.k;svg.appendChild(t);
+    const s=el('text',{x:lx,y:ly+26,'text-anchor':anc,'font-family':'var(--num)','font-size':22,fill:dm.c});s.textContent=dm.raw;svg.appendChild(s);});}
+function initSlide(i){
+  if(i===0)countUp(document.getElementById('s1score'),47,1100);
+  if(i===1){buildRadar();const sc=document.getElementById('s2score'),g=document.getElementById('s2gauge'),rd=document.getElementById('radarData');
+    if(STILL){countUp(sc,47);g.style.transform='scaleX(1)';if(rd)rd.style.transform='scale(1)';}
+    else{if(rd){rd.style.transition='none';rd.style.transform='scale(0)';rd.style.opacity='0';requestAnimationFrame(()=>{rd.style.transition='transform 1.1s cubic-bezier(.2,.8,.2,1),opacity .8s';rd.style.transform='scale(1)';rd.style.opacity='1';});}
+      setTimeout(()=>countUp(sc,47,1300),300);g.style.transition='none';g.style.transform='scaleX(0)';requestAnimationFrame(()=>{g.style.transition='transform 1.1s .35s cubic-bezier(.2,.8,.2,1)';g.style.transform='scaleX(1)';});}}
+  if(i===2)document.querySelectorAll('#s3 [data-count]').forEach(el=>countUp(el,+el.dataset.count,1200));}
+(function(){const m={'市场调研':'RESEARCH','产品研发':'R & D','品牌策划':'BRANDING','战略合作':'ALLIANCE','销售管理':'SALES OPS','战略大客户':'KEY ACCOUNT','国内销售':'DOMESTIC','国际销售':'GLOBAL','客户管理':'CRM'};
+document.querySelectorAll('#s4 .leaf,#s4 .child').forEach(el=>{const vt=el.querySelector(':scope>.vt');if(!vt)return;const t=vt.textContent.trim();if(m[t]){const e=document.createElement('div');e.className='en';e.textContent=m[t];el.appendChild(e);}});})();
+let start=0;const h=location.hash.match(/\d+/);if(h)start=Math.min(slides.length-1,Math.max(0,(+h[0])-1));
+cur=start;slides[cur].classList.add('active');dots[cur].classList.add('on');document.getElementById('fno').textContent=String(cur+1).padStart(2,'0');initSlide(cur);
+</script>
+</body>
+</html>
